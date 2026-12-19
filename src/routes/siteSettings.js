@@ -19,7 +19,7 @@ const router = require('express').Router();
 const { body, param, validationResult } = require('express-validator');
 const { pool }        = require('../db/connection');
 const { requireAuth } = require('../middleware/auth');
-const { uploadImage, handleMulterError } = require('../middleware/upload');
+const { uploadImage, uploadVideo, handleMulterError } = require('../middleware/upload');
 const { uploadFile, cleanupTemp } = require('../utils/ftp');
 
 function validate(req, res) {
@@ -34,7 +34,7 @@ function validate(req, res) {
 
 router.get('/gem-groups', async (_req, res) => {
   const [rows] = await pool.query(
-    'SELECT id, slug, title, tagline, description, image_gem FROM gem_groups WHERE is_active = 1 ORDER BY sort_order',
+    'SELECT id, slug, title, tagline, description, image_gem, image_url, video_url FROM gem_groups WHERE is_active = 1 ORDER BY sort_order',
   );
   res.json({ success: true, data: rows });
 });
@@ -43,21 +43,65 @@ router.put('/gem-groups/:id',
   requireAuth,
   param('id').notEmpty(),
   async (req, res) => {
-    const { title, tagline, description, image_gem, hero_prompt, sort_order, is_active } = req.body;
+    const { title, tagline, description, image_gem, image_url, video_url, hero_prompt, sort_order, is_active } = req.body;
     await pool.query(
       `UPDATE gem_groups SET
          title       = COALESCE(?, title),
          tagline     = COALESCE(?, tagline),
          description = COALESCE(?, description),
          image_gem   = COALESCE(?, image_gem),
+         image_url   = COALESCE(?, image_url),
+         video_url   = COALESCE(?, video_url),
          hero_prompt = COALESCE(?, hero_prompt),
          sort_order  = COALESCE(?, sort_order),
          is_active   = COALESCE(?, is_active)
        WHERE id = ?`,
-      [title, tagline, description, image_gem, hero_prompt, sort_order,
+      [title, tagline, description, image_gem, image_url, video_url, hero_prompt, sort_order,
        is_active != null ? (is_active ? 1 : 0) : null, req.params.id],
     );
     res.json({ success: true, message: 'Group updated.' });
+  },
+);
+
+// ── PATCH /api/site/gem-groups/:id/image (admin — FTP upload) ────────────────
+router.patch('/gem-groups/:id/image',
+  requireAuth,
+  param('id').notEmpty(),
+  uploadImage('image'),
+  handleMulterError,
+  async (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, error: 'No image file provided.' });
+    const { ftpPath, publicUrl } = await uploadFile(req.file.path, req.file.filename, 'gem-groups');
+    cleanupTemp(req.file.path);
+    await pool.query(
+      `INSERT INTO media (filename,original_name,mime_type,size_bytes,ftp_path,public_url,entity_type,entity_id,uploaded_by)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      [req.file.filename, req.file.originalname, req.file.mimetype,
+       req.file.size, ftpPath, publicUrl, 'gem_group', null, req.admin.id],
+    );
+    await pool.query('UPDATE gem_groups SET image_url = ? WHERE id = ?', [publicUrl, req.params.id]);
+    res.json({ success: true, data: { publicUrl } });
+  },
+);
+
+// ── PATCH /api/site/gem-groups/:id/video (admin — FTP upload) ────────────────
+router.patch('/gem-groups/:id/video',
+  requireAuth,
+  param('id').notEmpty(),
+  uploadVideo('video'),
+  handleMulterError,
+  async (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, error: 'No video file provided.' });
+    const { ftpPath, publicUrl } = await uploadFile(req.file.path, req.file.filename, 'gem-groups');
+    cleanupTemp(req.file.path);
+    await pool.query(
+      `INSERT INTO media (filename,original_name,mime_type,size_bytes,ftp_path,public_url,entity_type,entity_id,uploaded_by)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      [req.file.filename, req.file.originalname, req.file.mimetype,
+       req.file.size, ftpPath, publicUrl, 'gem_group', null, req.admin.id],
+    );
+    await pool.query('UPDATE gem_groups SET video_url = ? WHERE id = ?', [publicUrl, req.params.id]);
+    res.json({ success: true, data: { publicUrl } });
   },
 );
 

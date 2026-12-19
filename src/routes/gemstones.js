@@ -19,7 +19,7 @@ const router = require('express').Router();
 const { body, query, param, validationResult } = require('express-validator');
 const { pool }        = require('../db/connection');
 const { requireAuth } = require('../middleware/auth');
-const { uploadImage, handleMulterError } = require('../middleware/upload');
+const { uploadImage, uploadVideo, handleMulterError } = require('../middleware/upload');
 const { uploadFile, cleanupTemp } = require('../utils/ftp');
 const asyncHandler    = require('../utils/asyncHandler');
 
@@ -38,7 +38,7 @@ function validate(req, res) {
 async function fetchGemDetail(slug) {
   const [[gem]] = await pool.query(
     `SELECT g.id, g.slug, g.name, g.group_id, g.color, g.summary, g.description,
-            g.image_url, g.is_featured, g.sort_order, g.is_active,
+            g.image_url, g.video_url, g.is_featured, g.sort_order, g.is_active,
             gg.title AS group_title, gg.slug AS group_slug
      FROM gemstones g
      JOIN gem_groups gg ON gg.id = g.group_id
@@ -92,7 +92,7 @@ router.get('/',
       `SELECT COUNT(*) AS total FROM gemstones g WHERE ${where}`, params,
     );
     const [rows] = await pool.query(
-      `SELECT g.id, g.slug, g.name, g.group_id, g.color, g.summary, g.image_url,
+      `SELECT g.id, g.slug, g.name, g.group_id, g.color, g.summary, g.image_url, g.video_url,
               g.is_featured, gg.title AS group_title, gg.slug AS group_slug
        FROM gemstones g
        JOIN gem_groups gg ON gg.id = g.group_id
@@ -147,15 +147,15 @@ router.post('/',
   asyncHandler(async (req, res) => {
     if (!validate(req, res)) return;
     const { slug, name, group_id, color, summary = '', description = '',
-            image_url = null, is_featured = 0, sort_order = 0 } = req.body;
+            image_url = null, video_url = null, is_featured = 0, sort_order = 0 } = req.body;
 
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
       const [result] = await conn.query(
-        `INSERT INTO gemstones (slug,name,group_id,color,summary,description,image_url,is_featured,sort_order)
-         VALUES (?,?,?,?,?,?,?,?,?)`,
-        [slug, name, group_id, color, summary, description, image_url, is_featured ? 1 : 0, sort_order],
+        `INSERT INTO gemstones (slug,name,group_id,color,summary,description,image_url,video_url,is_featured,sort_order)
+         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        [slug, name, group_id, color, summary, description, image_url, video_url, is_featured ? 1 : 0, sort_order],
       );
       const id = result.insertId;
 
@@ -192,7 +192,7 @@ router.put('/:id',
   asyncHandler(async (req, res) => {
     if (!validate(req, res)) return;
     const id = req.params.id;
-    const { name, group_id, color, summary, description, image_url,
+    const { name, group_id, color, summary, description, image_url, video_url,
             is_featured, sort_order, is_active,
             specifications, zodiac, highlights, care } = req.body;
 
@@ -208,11 +208,12 @@ router.put('/:id',
            summary     = COALESCE(?, summary),
            description = COALESCE(?, description),
            image_url   = COALESCE(?, image_url),
+           video_url   = COALESCE(?, video_url),
            is_featured = COALESCE(?, is_featured),
            sort_order  = COALESCE(?, sort_order),
            is_active   = COALESCE(?, is_active)
          WHERE id = ?`,
-        [name, group_id, color, summary, description, image_url,
+        [name, group_id, color, summary, description, image_url, video_url,
          is_featured != null ? (is_featured ? 1 : 0) : null,
          sort_order, is_active != null ? (is_active ? 1 : 0) : null, id],
       );
@@ -300,6 +301,39 @@ router.patch('/:id/image',
     );
 
     await pool.query('UPDATE gemstones SET image_url = ? WHERE id = ?', [publicUrl, id]);
+    res.json({ success: true, data: { publicUrl } });
+  }),
+);
+
+// ── PATCH /api/gemstones/:id/video (admin — FTP upload) ───────────────────────
+router.patch('/:id/video',
+  requireAuth,
+  param('id').isInt({ min: 1 }).toInt(),
+  uploadVideo('video'),
+  handleMulterError,
+  asyncHandler(async (req, res) => {
+    if (!req.file) {
+      return res.status(400).json({ success: false, error: 'No video file provided.' });
+    }
+    const id = req.params.id;
+
+    const [[gem]] = await pool.query('SELECT id FROM gemstones WHERE id = ?', [id]);
+    if (!gem) {
+      cleanupTemp(req.file.path);
+      return res.status(404).json({ success: false, error: 'Gemstone not found.' });
+    }
+
+    const { ftpPath, publicUrl } = await uploadFile(req.file.path, req.file.filename, 'gemstones');
+    cleanupTemp(req.file.path);
+
+    await pool.query(
+      `INSERT INTO media (filename, original_name, mime_type, size_bytes, ftp_path, public_url, entity_type, entity_id, uploaded_by)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      [req.file.filename, req.file.originalname, req.file.mimetype,
+       req.file.size, ftpPath, publicUrl, 'gemstone', id, req.admin.id],
+    );
+
+    await pool.query('UPDATE gemstones SET video_url = ? WHERE id = ?', [publicUrl, id]);
     res.json({ success: true, data: { publicUrl } });
   }),
 );

@@ -16,6 +16,8 @@ const router = require('express').Router();
 const { body, param, validationResult } = require('express-validator');
 const { pool }        = require('../db/connection');
 const { requireAuth } = require('../middleware/auth');
+const { uploadImage, uploadVideo, handleMulterError } = require('../middleware/upload');
+const { uploadFile, cleanupTemp } = require('../utils/ftp');
 
 function validate(req, res) {
   const errors = validationResult(req);
@@ -26,7 +28,7 @@ function validate(req, res) {
 // ── GET /api/categories ───────────────────────────────────────────────────────
 router.get('/', async (_req, res) => {
   const [rows] = await pool.query(
-    `SELECT id, slug, title, tagline, description, long_description, kind, group_id, sort_order
+    `SELECT id, slug, title, tagline, description, long_description, image_url, video_url, kind, group_id, sort_order
      FROM categories WHERE is_active = 1 ORDER BY sort_order, title`,
   );
   res.json({ success: true, data: rows });
@@ -35,7 +37,7 @@ router.get('/', async (_req, res) => {
 // ── GET /api/categories/:slug ─────────────────────────────────────────────────
 router.get('/:slug', async (req, res) => {
   const [[cat]] = await pool.query(
-    `SELECT id, slug, title, tagline, description, long_description, hero_prompt, kind, group_id
+    `SELECT id, slug, title, tagline, description, long_description, hero_prompt, image_url, video_url, kind, group_id
      FROM categories WHERE slug = ? AND is_active = 1`,
     [req.params.slug],
   );
@@ -69,12 +71,12 @@ router.post('/',
   async (req, res) => {
     if (!validate(req, res)) return;
     const { slug, title, tagline = '', description = '', long_description = '',
-            hero_prompt = '', kind, group_id = null, sort_order = 0 } = req.body;
+            hero_prompt = '', image_url = null, video_url = null, kind, group_id = null, sort_order = 0 } = req.body;
     try {
       const [result] = await pool.query(
-        `INSERT INTO categories (slug,title,tagline,description,long_description,hero_prompt,kind,group_id,sort_order)
-         VALUES (?,?,?,?,?,?,?,?,?)`,
-        [slug, title, tagline, description, long_description, hero_prompt, kind, group_id, sort_order],
+        `INSERT INTO categories (slug,title,tagline,description,long_description,hero_prompt,image_url,video_url,kind,group_id,sort_order)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+        [slug, title, tagline, description, long_description, hero_prompt, image_url, video_url, kind, group_id, sort_order],
       );
       res.status(201).json({ success: true, data: { id: result.insertId, slug } });
     } catch (err) {
@@ -90,7 +92,7 @@ router.put('/:id',
   param('id').isInt({ min: 1 }).toInt(),
   async (req, res) => {
     if (!validate(req, res)) return;
-    const { title, tagline, description, long_description, hero_prompt, sort_order, is_active } = req.body;
+    const { title, tagline, description, long_description, hero_prompt, image_url, video_url, sort_order, is_active } = req.body;
     await pool.query(
       `UPDATE categories SET
          title            = COALESCE(?, title),
@@ -98,13 +100,67 @@ router.put('/:id',
          description      = COALESCE(?, description),
          long_description = COALESCE(?, long_description),
          hero_prompt      = COALESCE(?, hero_prompt),
+         image_url        = COALESCE(?, image_url),
+         video_url        = COALESCE(?, video_url),
          sort_order       = COALESCE(?, sort_order),
          is_active        = COALESCE(?, is_active)
        WHERE id = ?`,
-      [title, tagline, description, long_description, hero_prompt, sort_order,
+      [title, tagline, description, long_description, hero_prompt, image_url, video_url, sort_order,
        is_active != null ? (is_active ? 1 : 0) : null, req.params.id],
     );
     res.json({ success: true, message: 'Category updated.' });
+  },
+);
+
+// ── PATCH /api/categories/:id/image (admin — FTP upload) ──────────────────────
+router.patch('/:id/image',
+  requireAuth,
+  param('id').isInt({ min: 1 }).toInt(),
+  uploadImage('image'),
+  handleMulterError,
+  async (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, error: 'No image file provided.' });
+    const id = req.params.id;
+    const [[row]] = await pool.query('SELECT id FROM categories WHERE id = ?', [id]);
+    if (!row) { cleanupTemp(req.file.path); return res.status(404).json({ success: false, error: 'Category not found.' }); }
+
+    const { ftpPath, publicUrl } = await uploadFile(req.file.path, req.file.filename, 'categories');
+    cleanupTemp(req.file.path);
+
+    await pool.query(
+      `INSERT INTO media (filename, original_name, mime_type, size_bytes, ftp_path, public_url, entity_type, entity_id, uploaded_by)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      [req.file.filename, req.file.originalname, req.file.mimetype,
+       req.file.size, ftpPath, publicUrl, 'category', id, req.admin.id],
+    );
+    await pool.query('UPDATE categories SET image_url = ? WHERE id = ?', [publicUrl, id]);
+    res.json({ success: true, data: { publicUrl } });
+  },
+);
+
+// ── PATCH /api/categories/:id/video (admin — FTP upload) ──────────────────────
+router.patch('/:id/video',
+  requireAuth,
+  param('id').isInt({ min: 1 }).toInt(),
+  uploadVideo('video'),
+  handleMulterError,
+  async (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, error: 'No video file provided.' });
+    const id = req.params.id;
+    const [[row]] = await pool.query('SELECT id FROM categories WHERE id = ?', [id]);
+    if (!row) { cleanupTemp(req.file.path); return res.status(404).json({ success: false, error: 'Category not found.' }); }
+
+    const { ftpPath, publicUrl } = await uploadFile(req.file.path, req.file.filename, 'categories');
+    cleanupTemp(req.file.path);
+
+    await pool.query(
+      `INSERT INTO media (filename, original_name, mime_type, size_bytes, ftp_path, public_url, entity_type, entity_id, uploaded_by)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      [req.file.filename, req.file.originalname, req.file.mimetype,
+       req.file.size, ftpPath, publicUrl, 'category', id, req.admin.id],
+    );
+    await pool.query('UPDATE categories SET video_url = ? WHERE id = ?', [publicUrl, id]);
+    res.json({ success: true, data: { publicUrl } });
   },
 );
 

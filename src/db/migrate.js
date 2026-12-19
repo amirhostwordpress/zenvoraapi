@@ -19,6 +19,8 @@ const SQL_STATEMENTS = [
     tagline      VARCHAR(255)  NOT NULL,
     description  TEXT          NOT NULL,
     image_gem    VARCHAR(120)  NOT NULL,
+    image_url    VARCHAR(512),
+    video_url    VARCHAR(512),
     hero_prompt  TEXT,
     sort_order   TINYINT UNSIGNED NOT NULL DEFAULT 0,
     is_active    TINYINT(1)    NOT NULL DEFAULT 1,
@@ -38,6 +40,7 @@ const SQL_STATEMENTS = [
     summary      TEXT,
     description  TEXT,
     image_url    VARCHAR(512),
+    video_url    VARCHAR(512),
     is_featured  TINYINT(1)    NOT NULL DEFAULT 0,
     sort_order   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
     is_active    TINYINT(1)    NOT NULL DEFAULT 1,
@@ -132,6 +135,8 @@ const SQL_STATEMENTS = [
     description      TEXT,
     long_description TEXT,
     hero_prompt      TEXT,
+    image_url        VARCHAR(512),
+    video_url        VARCHAR(512),
     kind             ENUM('gemstones','collections') NOT NULL DEFAULT 'gemstones',
     group_id         VARCHAR(20),
     sort_order       TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -149,6 +154,7 @@ const SQL_STATEMENTS = [
     description  TEXT,
     image_prompt TEXT,
     image_url    VARCHAR(512),
+    video_url    VARCHAR(512),
     sort_order   TINYINT UNSIGNED NOT NULL DEFAULT 0,
     is_active    TINYINT(1)    NOT NULL DEFAULT 1,
     created_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -289,6 +295,28 @@ const SQL_STATEMENTS = [
 
 ];
 
+// ── Optional columns added to existing databases (image_url / video_url) ─────
+const COLUMN_ADDITIONS = [
+  ['gemstones',           'video_url', 'VARCHAR(512) NULL'],
+  ['categories',          'image_url', 'VARCHAR(512) NULL'],
+  ['categories',          'video_url', 'VARCHAR(512) NULL'],
+  ['special_collections', 'video_url', 'VARCHAR(512) NULL'],
+  ['gem_groups',          'image_url', 'VARCHAR(512) NULL'],
+  ['gem_groups',          'video_url', 'VARCHAR(512) NULL'],
+];
+
+/** Add a column to an existing table if it is not present yet. */
+async function ensureColumn(table, column, definition) {
+  const [rows] = await pool.query(
+    `SELECT 1 FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+    [table, column],
+  );
+  if (rows.length) return;
+  await pool.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+  console.log('  +  %s.%s', table, column);
+}
+
 async function migrate() {
   await testConnection();
   const [rows] = await pool.query('SELECT DATABASE() AS db');
@@ -305,6 +333,12 @@ async function migrate() {
       console.error('  ✘  %s — %s', tableName, err.message);
       throw err;
     }
+  }
+
+  // Add optional media columns to pre-existing tables.
+  console.log('\n🔧  Verifying optional media columns…');
+  for (const [table, column, definition] of COLUMN_ADDITIONS) {
+    await ensureColumn(table, column, definition);
   }
 
   console.log('\n✅  Migration complete — %d tables created/verified.', SQL_STATEMENTS.length);
