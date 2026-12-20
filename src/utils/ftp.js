@@ -19,8 +19,17 @@ const FTP_CONFIG = {
   secure:   process.env.FTP_SECURE === 'true',
 };
 
-const REMOTE_BASE = process.env.FTP_REMOTE_DIR  || '/public_html/assets/uploads';
-const PUBLIC_BASE = process.env.FTP_PUBLIC_BASE_URL || 'https://zenvoragems.com/assets/uploads';
+// Normalise to a single trailing-less base so joining never yields '//'.
+const REMOTE_BASE = (process.env.FTP_REMOTE_DIR || '/public_html/assets/uploads').replace(/\/+$/, '') || '/';
+const PUBLIC_BASE = (process.env.FTP_PUBLIC_BASE_URL || 'https://zenvoragems.com/assets/uploads').replace(/\/+$/, '');
+
+/** Join path segments and collapse duplicate slashes (keeps a single leading '/'). */
+function joinRemote(...segments) {
+  return segments
+    .filter((s) => s !== '' && s != null)
+    .join('/')
+    .replace(/\/{2,}/g, '/');
+}
 
 /** Open a connected FTP client. Caller must call client.close() when done. */
 async function openClient() {
@@ -39,8 +48,8 @@ async function openClient() {
  * @returns {Promise<{ ftpPath: string, publicUrl: string }>}
  */
 async function uploadFile(localPath, remoteFile, subDir = '') {
-  const remoteDir  = subDir ? `${REMOTE_BASE}/${subDir}` : REMOTE_BASE;
-  const remotePath = `${remoteDir}/${remoteFile}`;
+  const remoteDir  = joinRemote(REMOTE_BASE, subDir);
+  const remotePath = joinRemote(remoteDir, remoteFile);
   const publicUrl  = subDir
     ? `${PUBLIC_BASE}/${subDir}/${remoteFile}`
     : `${PUBLIC_BASE}/${remoteFile}`;
@@ -79,7 +88,7 @@ async function deleteFile(ftpPath) {
  * @returns {Promise<import('basic-ftp').FileInfo[]>}
  */
 async function listFiles(subDir = '') {
-  const remoteDir = subDir ? `${REMOTE_BASE}/${subDir}` : REMOTE_BASE;
+  const remoteDir = joinRemote(REMOTE_BASE, subDir);
   const client = await openClient();
   try {
     return await client.list(remoteDir);
