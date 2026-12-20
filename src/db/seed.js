@@ -633,47 +633,69 @@ async function seed() {
 
     // ── 7. Trust Badges ───────────────────────────────────────────────────────
     console.log('\n🏅  Seeding trust_badges…');
-    for (const b of TRUST_BADGES) {
-      await conn.query(
-        'INSERT IGNORE INTO trust_badges (icon,title,text,sort_order) VALUES (?,?,?,?)',
-        [b.icon, b.title, b.text, b.sort_order],
-      );
+    // These tables have no unique key, so INSERT IGNORE cannot dedupe on re-run.
+    // Only seed when empty to keep the seed idempotent and preserve admin edits.
+    const [[{ n: badgeCount }]] = await conn.query('SELECT COUNT(*) AS n FROM trust_badges');
+    if (badgeCount === 0) {
+      for (const b of TRUST_BADGES) {
+        await conn.query(
+          'INSERT INTO trust_badges (icon,title,text,sort_order) VALUES (?,?,?,?)',
+          [b.icon, b.title, b.text, b.sort_order],
+        );
+      }
+      console.log('  ✔  %d badges', TRUST_BADGES.length);
+    } else {
+      console.log('  ℹ  trust_badges already seeded (%d rows), skipped.', badgeCount);
     }
-    console.log('  ✔  %d badges', TRUST_BADGES.length);
 
     // ── 8. FAQs ───────────────────────────────────────────────────────────────
     console.log('\n❓  Seeding faqs…');
-    for (const f of FAQS) {
-      await conn.query(
-        'INSERT IGNORE INTO faqs (question,answer,sort_order) VALUES (?,?,?)',
-        [f.question, f.answer, f.sort_order],
-      );
+    const [[{ n: faqCount }]] = await conn.query('SELECT COUNT(*) AS n FROM faqs');
+    if (faqCount === 0) {
+      for (const f of FAQS) {
+        await conn.query(
+          'INSERT INTO faqs (question,answer,sort_order) VALUES (?,?,?)',
+          [f.question, f.answer, f.sort_order],
+        );
+      }
+      console.log('  ✔  %d FAQs', FAQS.length);
+    } else {
+      console.log('  ℹ  faqs already seeded (%d rows), skipped.', faqCount);
     }
-    console.log('  ✔  %d FAQs', FAQS.length);
 
     // ── 9. Guide Points ───────────────────────────────────────────────────────
     console.log('\n📖  Seeding guide_points…');
-    for (const p of GUIDE_POINTS) {
-      await conn.query(
-        'INSERT IGNORE INTO guide_points (title,text,sort_order) VALUES (?,?,?)',
-        [p.title, p.text, p.sort_order],
-      );
+    const [[{ n: guideCount }]] = await conn.query('SELECT COUNT(*) AS n FROM guide_points');
+    if (guideCount === 0) {
+      for (const p of GUIDE_POINTS) {
+        await conn.query(
+          'INSERT INTO guide_points (title,text,sort_order) VALUES (?,?,?)',
+          [p.title, p.text, p.sort_order],
+        );
+      }
+      console.log('  ✔  %d guide points', GUIDE_POINTS.length);
+    } else {
+      console.log('  ℹ  guide_points already seeded (%d rows), skipped.', guideCount);
     }
-    console.log('  ✔  %d guide points', GUIDE_POINTS.length);
 
     // ── 10. Hero Slides ───────────────────────────────────────────────────────
     console.log('\n🖼   Seeding hero_slides…');
-    for (const s of HERO_SLIDES) {
-      await conn.query(
-        `INSERT IGNORE INTO hero_slides
-           (eyebrow,title,description,primary_cta_label,primary_cta_href,secondary_cta_label,secondary_cta_href,sort_order)
-         VALUES (?,?,?,?,?,?,?,?)`,
-        [s.eyebrow, s.title, s.description,
-         s.primary_cta_label, s.primary_cta_href,
-         s.secondary_cta_label, s.secondary_cta_href, s.sort_order],
-      );
+    const [[{ n: slideCount }]] = await conn.query('SELECT COUNT(*) AS n FROM hero_slides');
+    if (slideCount === 0) {
+      for (const s of HERO_SLIDES) {
+        await conn.query(
+          `INSERT INTO hero_slides
+             (eyebrow,title,description,primary_cta_label,primary_cta_href,secondary_cta_label,secondary_cta_href,sort_order)
+           VALUES (?,?,?,?,?,?,?,?)`,
+          [s.eyebrow, s.title, s.description,
+           s.primary_cta_label, s.primary_cta_href,
+           s.secondary_cta_label, s.secondary_cta_href, s.sort_order],
+        );
+      }
+      console.log('  ✔  %d slides', HERO_SLIDES.length);
+    } else {
+      console.log('  ℹ  hero_slides already seeded (%d rows), skipped.', slideCount);
     }
-    console.log('  ✔  %d slides', HERO_SLIDES.length);
 
     // ── 11. Site Settings ─────────────────────────────────────────────────────
     console.log('\n⚙️   Seeding site_settings…');

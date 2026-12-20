@@ -318,16 +318,38 @@ router.post('/guide-points', requireAuth,
 );
 
 router.put('/guide-points/:id', requireAuth, async (req, res) => {
-  const { title, text, image_prompt, sort_order, is_active } = req.body;
+  const { title, text, image_prompt, image_url, sort_order, is_active } = req.body;
   await pool.query(
     `UPDATE guide_points SET title=COALESCE(?,title), text=COALESCE(?,text),
-       image_prompt=COALESCE(?,image_prompt), sort_order=COALESCE(?,sort_order),
+       image_prompt=COALESCE(?,image_prompt), image_url=COALESCE(?,image_url),
+       sort_order=COALESCE(?,sort_order),
        is_active=COALESCE(?,is_active) WHERE id=?`,
-    [title, text, image_prompt, sort_order,
+    [title, text, image_prompt, image_url, sort_order,
      is_active != null ? (is_active ? 1 : 0) : null, req.params.id],
   );
   res.json({ success: true, message: 'Guide point updated.' });
 });
+
+// ── PATCH /api/site/guide-points/:id/image (admin — FTP upload) ──────────────
+router.patch('/guide-points/:id/image',
+  requireAuth,
+  param('id').isInt({ min: 1 }).toInt(),
+  uploadImage('image'),
+  handleMulterError,
+  async (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, error: 'No image file provided.' });
+    const { ftpPath, publicUrl } = await uploadFile(req.file.path, req.file.filename, 'guide');
+    cleanupTemp(req.file.path);
+    await pool.query(
+      `INSERT INTO media (filename,original_name,mime_type,size_bytes,ftp_path,public_url,entity_type,entity_id,uploaded_by)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      [req.file.filename, req.file.originalname, req.file.mimetype,
+       req.file.size, ftpPath, publicUrl, 'guide_point', req.params.id, req.admin.id],
+    );
+    await pool.query('UPDATE guide_points SET image_url = ? WHERE id = ?', [publicUrl, req.params.id]);
+    res.json({ success: true, data: { publicUrl } });
+  },
+);
 
 router.delete('/guide-points/:id', requireAuth, async (req, res) => {
   await pool.query('UPDATE guide_points SET is_active = 0 WHERE id = ?', [req.params.id]);
@@ -363,6 +385,56 @@ router.put('/settings/:key',
       [req.params.key, JSON.stringify(value)],
     );
     res.json({ success: true, message: 'Settings saved.' });
+  },
+);
+
+// ── PATCH /api/site/settings/:key/image (admin — FTP upload) ─────────────────
+// Uploads an image and merges the resulting publicUrl back into a JSON settings
+// block. Multipart body: the image file plus optional text fields:
+//   field — the property to set on the block (default 'imageUrl').
+//   index — when the block stores an array under `field` (e.g. meanings.items),
+//           set the Nth item's `imageUrl` instead of the block root.
+router.patch('/settings/:key/image',
+  requireAuth,
+  param('key').notEmpty().trim(),
+  uploadImage('image'),
+  handleMulterError,
+  async (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, error: 'No image file provided.' });
+    const { field = 'imageUrl', index } = req.body ?? {};
+    const { ftpPath, publicUrl } = await uploadFile(req.file.path, req.file.filename, 'site');
+    cleanupTemp(req.file.path);
+
+    const [rows] = await pool.query(
+      'SELECT value FROM site_settings WHERE setting_key = ?', [req.params.key],
+    );
+    let block = rows.length && rows[0].value
+      ? (typeof rows[0].value === 'string' ? JSON.parse(rows[0].value) : rows[0].value)
+      : {};
+
+    if (index !== undefined && index !== null && index !== '') {
+      const list = block[field];
+      if (Array.isArray(list) && list[Number(index)]) {
+        list[Number(index)].imageUrl = publicUrl;
+      }
+    } else {
+      block[field] = publicUrl;
+    }
+
+    await pool.query(
+      `INSERT INTO site_settings (setting_key, value) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE value = VALUES(value)`,
+      [req.params.key, JSON.stringify(block)],
+    );
+
+    await pool.query(
+      `INSERT INTO media (filename,original_name,mime_type,size_bytes,ftp_path,public_url,entity_type,entity_id,uploaded_by)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      [req.file.filename, req.file.originalname, req.file.mimetype,
+       req.file.size, ftpPath, publicUrl, 'site_setting', null, req.admin.id],
+    );
+
+    res.json({ success: true, data: { publicUrl, value: block } });
   },
 );
 
