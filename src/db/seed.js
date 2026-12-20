@@ -330,6 +330,153 @@ const HERO_SLIDES = [
   },
 ];
 
+// ── Site Settings (singleton content blocks) ──────────────────────────────────
+const SITE_SETTINGS = {
+  site: {
+    name: 'ZENVORA GEMS',
+    tagline: 'THE ART OF TRUST & RARE BEAUTY',
+    description: 'Discover a world of precious gemstones, exclusive collections and timeless natural beauty.',
+    topbarNotice: '✦ Certified Natural Gemstones   |   Trusted Quality   |   Worldwide Shipping',
+    helpPrefix: 'Need Help?',
+    whatsapp: '+91 89576 88035',
+    whatsappNumber: '918957688035',
+    phones: ['9936678692', '9335149288', '9335842961'],
+    email: 'support@zenvoragems.com',
+    copyright: '© 2026 ZENVORA GEMS. All Rights Reserved.',
+  },
+  headings: {
+    collections: {
+      title: 'Explore Our Gemstone Collection',
+      description: 'Find your preferred gemstone across our carefully organised collections.',
+    },
+    featured: { title: 'Our Most Loved Gemstones', linkLabel: 'View All Gemstones →', linkHref: '/shop' },
+    browse: { title: 'Browse Gemstones', description: 'Search the collection by gemstone name.' },
+    guide: { title: 'Your Gemstone Guide', description: 'Learn what to look for when choosing a gemstone.' },
+    meanings: {
+      title: 'Gemstones with Meaning',
+      description:
+        'Explore traditional symbolism and cultural associations. These meanings are not scientific guarantees or medical claims.',
+    },
+    faq: { title: 'Frequently Asked Questions', description: 'Helpful information before choosing your gemstone.' },
+    specialCollections: {
+      title: 'Special Collections',
+      description: 'Curated gemstone collections for jewellery designers, collectors and enthusiasts.',
+    },
+    catalogColumns: ['Explore Collection', 'More Varieties', 'Discover More'],
+  },
+  promoBanner: {
+    eyebrow: 'For collectors & connoisseurs',
+    title: 'The World of Rare & Exclusive Gemstones',
+    description: 'Discover exceptional sapphires, rubies, emeralds and rare tourmalines.',
+    ctaLabel: 'Explore Exclusive Collection →',
+    ctaHref: '#exclusive',
+    imageUrl: '',
+  },
+  certifiedPanel: {
+    eyebrow: 'Confidence in every gem',
+    title: 'Certified Gemstones',
+    description:
+      'Explore selected gemstones accompanied by independent laboratory reports from recognised gemological laboratories, where available.',
+    labs: ['GIA', 'GRS', 'Gübelin', 'IGI'],
+    ctaLabel: 'Explore Certified Gems →',
+    ctaHref: '#special',
+    imageUrl: '',
+  },
+  aboutBand: {
+    eyebrow: 'The art of trust & rare beauty',
+    title: 'More Than Just Beautiful Stones',
+    paragraphs: [
+      'At ZENVORA GEMS, we believe gemstones represent individuality, craftsmanship, heritage and timeless elegance. Our aim is to make gemstone discovery simple and informative through curated collections, clear product details and a thoughtful shopping experience.',
+    ],
+    promise: 'quality-focused collections, transparent descriptions and customer support at every step.',
+    ctaLabel: 'Know More About Us →',
+    ctaHref: '/about',
+    imageUrl: '',
+    imageAlt: 'Zenvora Gems emerald and gold brand artwork',
+  },
+  meanings: {
+    items: [
+      {
+        title: 'Astrological Significance',
+        text: 'Learn about traditional associations between gemstones, zodiac signs and planetary influences.',
+        imageUrl: '',
+      },
+      {
+        title: 'Traditional Symbolism',
+        text: 'Explore meanings associated with courage, prosperity, wisdom, love, peace and confidence.',
+        imageUrl: '',
+      },
+      {
+        title: 'Birthstones',
+        text: 'Discover gemstones traditionally connected with each month of the year.',
+        imageUrl: '',
+      },
+    ],
+  },
+  contact: {
+    title: "Let's Find Your Perfect Gemstone",
+    description: 'Ask us about a gemstone, certification, availability or a special collection.',
+    intro:
+      'For product information, wholesale enquiries and special gemstone requirements, send us a message and our team will get back to you.',
+    heading: 'Connect with Zenvora Gems',
+    enquiryOptions: [
+      'Product Information', 'Gemstone Certification', 'Wholesale Enquiry',
+      'Custom Gemstone Requirements', 'Order Support',
+    ],
+    imageUrl: '',
+  },
+  footer: {
+    columns: [
+      {
+        heading: 'Shop',
+        links: [
+          { label: 'Zodiac Stones', href: '/category/zodiac' },
+          { label: 'Popular Vedic Gems', href: '/category/vedic' },
+          { label: 'Exclusive Gemstones', href: '/category/exclusive' },
+          { label: 'Other Gemstones', href: '/category/other' },
+          { label: 'Special Collections', href: '/category/special-collections' },
+          { label: 'All Gemstones', href: '/shop' },
+        ],
+      },
+      {
+        heading: 'Discover',
+        links: [
+          { label: 'About Us', href: '/about' },
+          { label: 'Gemstone Guide', href: '/guide' },
+          { label: 'Certification', href: '/guide' },
+          { label: 'FAQs', href: '/faq' },
+        ],
+      },
+      {
+        heading: 'Customer Care',
+        links: [
+          { label: 'Contact Us', href: '/contact' },
+          { label: 'Shipping Policy', href: '/policies/shipping' },
+          { label: 'Returns & Replacement Policy', href: '/policies' },
+          { label: 'Privacy Policy', href: '/policies/privacy' },
+          { label: 'Terms & Conditions', href: '/policies/terms' },
+        ],
+      },
+    ],
+  },
+  nav: {
+    items: [
+      { label: 'Home', href: '/' },
+      { label: 'Shop Gemstones', href: '/shop' },
+      { label: 'Popular Vedic Gems', href: '/category/vedic' },
+      { label: 'Exclusive Gemstones', href: '/category/exclusive' },
+      { label: 'Other Gemstones', href: '/category/other' },
+      { label: 'Special Collections', href: '/category/special-collections' },
+      { label: 'Gemstone Guide', href: '/guide' },
+      { label: 'About Us', href: '/about' },
+      { label: 'Contact Us', href: '/contact' },
+    ],
+  },
+  whatsapp: {
+    defaultMessage: 'Hello Zenvora Gems, I would like to enquire about a gemstone.',
+  },
+};
+
 // ── Featured Gems (names only — IDs resolved after gemstone insert) ───────────
 const FEATURED_GEM_NAMES = [
   'Blue Sapphire (Neelam Stone)', 'Ruby (Manik Stone)', 'Emerald (Panna Stone)',
@@ -528,7 +675,17 @@ async function seed() {
     }
     console.log('  ✔  %d slides', HERO_SLIDES.length);
 
-    // ── 11. Default Super Admin ───────────────────────────────────────────────
+    // ── 11. Site Settings ─────────────────────────────────────────────────────
+    console.log('\n⚙️   Seeding site_settings…');
+    for (const [key, value] of Object.entries(SITE_SETTINGS)) {
+      await conn.query(
+        'INSERT IGNORE INTO site_settings (setting_key, value) VALUES (?, ?)',
+        [key, JSON.stringify(value)],
+      );
+    }
+    console.log('  ✔  %d setting blocks', Object.keys(SITE_SETTINGS).length);
+
+    // ── 12. Default Super Admin ───────────────────────────────────────────────
     console.log('\n👤  Seeding default super admin…');
     const defaultEmail = 'admin@zenvoragems.com';
     const defaultPass  = 'ChangeMe@2026!';

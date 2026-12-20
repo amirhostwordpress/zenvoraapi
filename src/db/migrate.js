@@ -293,6 +293,14 @@ const SQL_STATEMENTS = [
       ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
+  // ─── Site Settings (singleton content blocks, stored as JSON) ──────────────
+  `CREATE TABLE IF NOT EXISTS site_settings (
+    setting_key VARCHAR(80) NOT NULL,
+    value       JSON        NOT NULL,
+    updated_at  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (setting_key)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
 ];
 
 // ── Optional columns added to existing databases (image_url / video_url) ─────

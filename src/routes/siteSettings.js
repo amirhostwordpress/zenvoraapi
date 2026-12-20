@@ -325,4 +325,36 @@ router.delete('/guide-points/:id', requireAuth, async (req, res) => {
   res.json({ success: true, message: 'Guide point deactivated.' });
 });
 
+// ═══════════════════════════════════════════════════════════════════
+// SITE SETTINGS — singleton content blocks stored as key/value JSON
+// ═══════════════════════════════════════════════════════════════════
+
+/** Return every settings block as a single `{ key: value }` object. */
+router.get('/settings', async (_req, res) => {
+  const [rows] = await pool.query('SELECT setting_key, value FROM site_settings');
+  const data = {};
+  for (const row of rows) {
+    data[row.setting_key] = typeof row.value === 'string' ? JSON.parse(row.value) : row.value;
+  }
+  res.json({ success: true, data });
+});
+
+router.put('/settings/:key',
+  requireAuth,
+  param('key').notEmpty().trim(),
+  async (req, res) => {
+    if (!validate(req, res)) return;
+    const { value } = req.body ?? {};
+    if (value === undefined || value === null) {
+      return res.status(422).json({ success: false, error: 'Missing value.' });
+    }
+    await pool.query(
+      `INSERT INTO site_settings (setting_key, value) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE value = VALUES(value)`,
+      [req.params.key, JSON.stringify(value)],
+    );
+    res.json({ success: true, message: 'Settings saved.' });
+  },
+);
+
 module.exports = router;
