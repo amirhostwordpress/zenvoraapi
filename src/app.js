@@ -16,6 +16,7 @@ const siteRoutes        = require('./routes/siteSettings');
 const contactRoutes     = require('./routes/contacts');
 const mediaRoutes       = require('./routes/media');
 const adminRoutes       = require('./routes/admins');
+const bulkRoutes        = require('./routes/bulk');
 
 const app = express();
 
@@ -80,6 +81,7 @@ app.use('/api/site',        siteRoutes);
 app.use('/api/contacts',    contactRoutes);
 app.use('/api/media',       mediaRoutes);
 app.use('/api/admins',      adminRoutes);
+app.use('/api/bulk',        bulkRoutes);
 
 // ── 404 handler ───────────────────────────────────────────────────────────────
 app.use((_req, res) => {

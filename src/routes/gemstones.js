@@ -66,14 +66,15 @@ router.get('/',
   query('group_id').optional().isString(),
   query('search').optional().isString().trim(),
   query('featured').optional().isBoolean(),
+  query('include_inactive').optional().isBoolean(),
   query('page').optional().isInt({ min: 1 }).toInt(),
   query('limit').optional().isInt({ min: 1, max: 100 }).toInt(),
   asyncHandler(async (req, res) => {
     if (!validate(req, res)) return;
-    const { group_id, search, featured, page = 1, limit = 48 } = req.query;
+    const { group_id, search, featured, include_inactive, page = 1, limit = 48 } = req.query;
     const offset = (page - 1) * limit;
 
-    let where  = 'g.is_active = 1';
+    let where  = include_inactive === 'true' ? '1 = 1' : 'g.is_active = 1';
     const params = [];
 
     if (group_id) {
@@ -93,7 +94,7 @@ router.get('/',
     );
     const [rows] = await pool.query(
       `SELECT g.id, g.slug, g.name, g.group_id, g.color, g.summary, g.image_url, g.video_url,
-              g.is_featured, gg.title AS group_title, gg.slug AS group_slug
+              g.is_featured, g.is_active, gg.title AS group_title, gg.slug AS group_slug
        FROM gemstones g
        JOIN gem_groups gg ON gg.id = g.group_id
        WHERE ${where}

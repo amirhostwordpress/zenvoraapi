@@ -28,9 +28,11 @@ function validate(req, res) {
 }
 
 // ── GET /api/collections ──────────────────────────────────────────────────────
-router.get('/', async (_req, res) => {
+router.get('/', async (req, res) => {
+  const includeInactive = req.query.include_inactive === 'true';
   const [rows] = await pool.query(
-    'SELECT id, title, description, image_url, video_url, sort_order FROM special_collections WHERE is_active = 1 ORDER BY sort_order',
+    `SELECT id, title, description, image_url, video_url, sort_order, is_active
+     FROM special_collections ${includeInactive ? '' : 'WHERE is_active = 1'} ORDER BY sort_order`,
   );
   res.json({ success: true, data: rows });
 });

@@ -32,9 +32,11 @@ function validate(req, res) {
 // GEM GROUPS
 // ═══════════════════════════════════════════════════════════════════
 
-router.get('/gem-groups', async (_req, res) => {
+router.get('/gem-groups', async (req, res) => {
+  const includeInactive = req.query.include_inactive === 'true';
   const [rows] = await pool.query(
-    'SELECT id, slug, title, tagline, description, image_gem, image_url, video_url FROM gem_groups WHERE is_active = 1 ORDER BY sort_order',
+    `SELECT id, slug, title, tagline, description, image_gem, image_url, video_url, is_active
+     FROM gem_groups ${includeInactive ? '' : 'WHERE is_active = 1'} ORDER BY sort_order`,
   );
   res.json({ success: true, data: rows });
 });
@@ -109,9 +111,11 @@ router.patch('/gem-groups/:id/video',
 // FAQs
 // ═══════════════════════════════════════════════════════════════════
 
-router.get('/faqs', async (_req, res) => {
+router.get('/faqs', async (req, res) => {
+  const includeInactive = req.query.include_inactive === 'true';
   const [rows] = await pool.query(
-    'SELECT id, question, answer, sort_order FROM faqs WHERE is_active = 1 ORDER BY sort_order',
+    `SELECT id, question, answer, sort_order, is_active
+     FROM faqs ${includeInactive ? '' : 'WHERE is_active = 1'} ORDER BY sort_order`,
   );
   res.json({ success: true, data: rows });
 });
@@ -161,9 +165,11 @@ router.delete('/faqs/:id',
 // TRUST BADGES
 // ═══════════════════════════════════════════════════════════════════
 
-router.get('/trust-badges', async (_req, res) => {
+router.get('/trust-badges', async (req, res) => {
+  const includeInactive = req.query.include_inactive === 'true';
   const [rows] = await pool.query(
-    'SELECT id, icon, title, text, sort_order FROM trust_badges WHERE is_active = 1 ORDER BY sort_order',
+    `SELECT id, icon, title, text, sort_order, is_active
+     FROM trust_badges ${includeInactive ? '' : 'WHERE is_active = 1'} ORDER BY sort_order`,
   );
   res.json({ success: true, data: rows });
 });
@@ -208,11 +214,12 @@ router.delete('/trust-badges/:id', requireAuth, async (req, res) => {
 // HERO SLIDES
 // ═══════════════════════════════════════════════════════════════════
 
-router.get('/hero-slides', async (_req, res) => {
+router.get('/hero-slides', async (req, res) => {
+  const includeInactive = req.query.include_inactive === 'true';
   const [rows] = await pool.query(
     `SELECT id, image_url, eyebrow, title, description,
-            primary_cta_label, primary_cta_href, secondary_cta_label, secondary_cta_href, sort_order
-     FROM hero_slides WHERE is_active = 1 ORDER BY sort_order`,
+            primary_cta_label, primary_cta_href, secondary_cta_label, secondary_cta_href, sort_order, is_active
+     FROM hero_slides ${includeInactive ? '' : 'WHERE is_active = 1'} ORDER BY sort_order`,
   );
   res.json({ success: true, data: rows });
 });
@@ -287,9 +294,11 @@ router.delete('/hero-slides/:id', requireAuth, async (req, res) => {
 // GUIDE POINTS
 // ═══════════════════════════════════════════════════════════════════
 
-router.get('/guide-points', async (_req, res) => {
+router.get('/guide-points', async (req, res) => {
+  const includeInactive = req.query.include_inactive === 'true';
   const [rows] = await pool.query(
-    'SELECT id, title, text, image_url, sort_order FROM guide_points WHERE is_active = 1 ORDER BY sort_order',
+    `SELECT id, title, text, image_url, sort_order, is_active
+     FROM guide_points ${includeInactive ? '' : 'WHERE is_active = 1'} ORDER BY sort_order`,
   );
   res.json({ success: true, data: rows });
 });
